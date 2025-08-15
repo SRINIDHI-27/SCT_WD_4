@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>To-Do List</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 0;
+    color: #333;
+    background: linear-gradient(135deg, #e0f7fa, #fce4ec);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding-top: 30px;
+  }
+  .container {
+    width: 90%;
+    max-width: 600px;
+    background: rgba(255, 255, 255, 0.9);
+    padding: 20px;
+    border-radius: 15px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    backdrop-filter: blur(5px);
+  }
+  h1 {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .input-group, .filter-group {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+  }
+  input, select {
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    flex: 1;
+  }
+  button {
+    padding: 10px 15px;
+    background: #4dabf7;
+    border: none;
+    color: white;
+    font-weight: bold;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform 0.2s ease, background 0.2s ease;
+  }
+  button:hover { background: #339af0; transform: scale(1.05); }
+  ul { list-style: none; padding: 0; }
+  .task {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #f1f3f5;
+    padding: 12px;
+    margin-bottom: 10px;
+    border-radius: 10px;
+    transition: transform 0.3s ease, opacity 0.3s ease;
+    animation: slideIn 0.4s ease forwards;
+  }
+  .task:hover { transform: translateY(-3px); }
+  .task.completed .task-text { text-decoration: line-through; color: #868e96; }
+  .task-buttons button {
+    margin-left: 5px;
+    padding: 5px 10px;
+    font-size: 0.85em;
+    border-radius: 6px;
+  }
+  .edit-btn { background: #ffd43b; }
+  .delete-btn { background: #ff6b6b; color: white; }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(15px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes slideOut {
+    from { opacity: 1; transform: translateY(0); }
+    to { opacity: 0; transform: translateY(-15px); }
+  }
+  .priority-low { border-left: 6px solid #40c057; }
+  .priority-medium { border-left: 6px solid #fab005; }
+  .priority-high { border-left: 6px solid #f03e3e; }
+</style>
+</head>
+<body>
+  <div class="container">
+    <h1>To-Do List</h1>
+
+    <div class="input-group">
+      <input type="text" id="taskInput" placeholder="Enter task...">
+      <input type="datetime-local" id="taskDate">
+      <select id="priority">
+        <option value="low">Low</option>
+        <option value="medium" selected>Medium</option>
+        <option value="high">High</option>
+      </select>
+      <input type="text" id="category" placeholder="Category">
+      <button id="addBtn">Add</button>
+    </div>
+
+    <div class="filter-group">
+      <input type="text" id="search" placeholder="Search tasks...">
+    </div>
+
+    <ul id="taskList"></ul>
+  </div>
+
+<script>
+  const taskList = document.getElementById('taskList');
+  const searchInput = document.getElementById('search');
+
+  document.getElementById('addBtn').addEventListener('click', addTask);
+  searchInput.addEventListener('input', filterTasks);
+
+  function loadTasks() {
+    const tasks = JSON.parse(localStorage.getItem('tasks') || '[]');
+    tasks.forEach(t => createTaskElement(t.text, t.date, t.priority, t.category, t.completed, false));
+  }
+
+  function saveTasks() {
+    const tasks = [];
+    document.querySelectorAll('.task').forEach(li => {
+      tasks.push({
+        text: li.querySelector('.task-text').textContent,
+        date: li.dataset.date || '',
+        priority: li.dataset.priority,
+        category: li.dataset.category,
+        completed: li.classList.contains('completed')
+      });
+    });
+    localStorage.setItem('tasks', JSON.stringify(tasks));
+  }
+
+  function addTask() {
+    const text = document.getElementById('taskInput').value.trim();
+    const date = document.getElementById('taskDate').value;
+    const priority = document.getElementById('priority').value;
+    const category = document.getElementById('category').value.trim();
+    if (!text) return;
+    createTaskElement(text, date, priority, category, false, true);
+    saveTasks();
+    document.getElementById('taskInput').value = '';
+    document.getElementById('taskDate').value = '';
+    document.getElementById('category').value = '';
+  }
+
+  function createTaskElement(text, date, priority, category, completed, animate) {
+    const li = document.createElement('li');
+    li.className = `task priority-${priority}`;
+    if (animate) li.style.animation = "slideIn 0.4s ease forwards";
+    if (completed) li.classList.add('completed');
+    li.dataset.priority = priority;
+    li.dataset.category = category;
+    li.dataset.date = date;
+
+    const content = document.createElement('div');
+    content.className = 'task-content';
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = completed;
+    checkbox.addEventListener('change', () => {
+      li.classList.toggle('completed', checkbox.checked);
+      saveTasks();
+    });
+
+    const textSpan = document.createElement('span');
+    textSpan.className = 'task-text';
+    textSpan.textContent = text;
+
+    content.appendChild(checkbox);
+    content.appendChild(textSpan);
+
+    if (category) {
+      const catSpan = document.createElement('small');
+      catSpan.textContent = ` [${category}]`;
+      catSpan.style.color = '#666';
+      content.appendChild(catSpan);
+    }
+
+    if (date) {
+      const dateSpan = document.createElement('small');
+      dateSpan.textContent = ` (${new Date(date).toLocaleString()})`;
+      dateSpan.style.color = '#666';
+      dateSpan.style.marginLeft = '5px';
+      content.appendChild(dateSpan);
+    }
+
+    const btnGroup = document.createElement('div');
+    btnGroup.className = 'task-buttons';
+
+    const editBtn = document.createElement('button');
+    editBtn.textContent = 'Edit';
+    editBtn.className = 'edit-btn';
+    editBtn.addEventListener('click', () => {
+      const newText = prompt('Edit task', textSpan.textContent) || textSpan.textContent;
+      textSpan.textContent = newText;
+      const newDate = prompt('Edit date/time (YYYY-MM-DDTHH:mm)', date) || date;
+      if (newDate) {
+        li.dataset.date = newDate;
+        content.querySelectorAll('small').forEach(s => s.remove());
+        if (category) {
+          const catSpan = document.createElement('small');
+          catSpan.textContent = ` [${category}]`;
+          catSpan.style.color = '#666';
+          content.appendChild(catSpan);
+        }
+        const dateSpan = document.createElement('small');
+        dateSpan.textContent = ` (${new Date(newDate).toLocaleString()})`;
+        dateSpan.style.color = '#666';
+        content.appendChild(dateSpan);
+      }
+      saveTasks();
+    });
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.textContent = 'Delete';
+    deleteBtn.className = 'delete-btn';
+    deleteBtn.addEventListener('click', () => {
+      li.style.animation = "slideOut 0.3s ease forwards";
+      setTimeout(() => { li.remove(); saveTasks(); }, 300);
+    });
+
+    btnGroup.appendChild(editBtn);
+    btnGroup.appendChild(deleteBtn);
+
+    li.appendChild(content);
+    li.appendChild(btnGroup);
+    taskList.appendChild(li);
+  }
+
+  function filterTasks() {
+    const query = searchInput.value.toLowerCase();
+    document.querySelectorAll('.task').forEach(task => {
+      const text = task.querySelector('.task-text').textContent.toLowerCase();
+      const category = task.dataset.category.toLowerCase();
+      task.style.display = text.includes(query) || category.includes(query) ? '' : 'none';
+    });
+  }
+
+  loadTasks();
+</script>
+</body>
+</html>
